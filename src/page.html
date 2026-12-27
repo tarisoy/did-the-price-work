@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta name="description" content="Did a price change work? Reads your weekly sales in your browser, compares them with products whose price stayed the same, and says when the answer is only luck.">
+<title>did-the-price-work</title>
+<style>
+@font-face{font-family:Anton;src:url(FONT:Anton) format("woff")}
+@font-face{font-family:ShelfText;src:url(FONT:ShelfText) format("woff");font-weight:400 700}
+:root{color-scheme:light dark;--shelf:light-dark(#dfe3e6,#1d2124);--ink:light-dark(#101214,#f1f3f4);--soft:light-dark(#4a5258,#b4bcc2);--line:light-dark(#aab2b8,#4d565c);--box:light-dark(#fff,#2a2f33);
+--label:#ffdd00;--paper:light-dark(#fff,#f6f5ef);--good:light-dark(#0b7a3e,#5fd08f);--poor:light-dark(#c4122f,#ff8a94);--rail:#2b3136}
+*{box-sizing:border-box}
+body{margin:0;background:var(--shelf);color:var(--ink);font:18px/1.5 ShelfText,"Segoe UI",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+h1,h2,h3,p,dl,figure{margin:0}
+h1,#verdict,.ticket b{font-family:Anton,"Arial Narrow",sans-serif;font-weight:400}
+h2{font-size:26px;line-height:1.2;text-wrap:balance}
+p{max-width:68ch;text-wrap:pretty}
+button,select,input{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid light-dark(#0b57d0,#8ab4ff);outline-offset:2px}
+.wide{width:min(1180px,100% - 40px);margin-inline:auto}
+.soft,small{color:var(--soft);font-size:16px}
+select,input[type=number]{background:var(--box);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:44px;max-width:100%}
+button{cursor:pointer}
+.plain{background:none;border:1px solid currentColor;border-radius:4px;padding:8px 14px;min-height:44px}
+.plain:hover{text-decoration:underline}
+
+header{background:var(--label);color:#000;padding:18px 0 44px}
+header .soft{color:#3d3600}
+header nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:36px;font-weight:600}
+header select{background:transparent;border-color:#000}
+header select option{color:#000;background:#fff}
+#ask{display:grid;grid-template-columns:1.25fr 1fr;gap:24px 72px;align-items:end}
+h1{font-size:clamp(52px,8.4vw,112px);line-height:1.02;letter-spacing:-.005em;text-wrap:balance}
+#ask>div:first-child p{margin-top:20px;font-size:20px}
+#give{background:#fff;padding:20px;border-radius:4px;display:grid;gap:12px;box-shadow:6px 6px 0 #000}
+#give label{display:block;background:#000;color:#fff;text-align:center;font-weight:700;padding:15px 16px;border-radius:4px;cursor:pointer;position:relative}
+#give label:hover{text-decoration:underline}
+#give input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#give label:has(:focus-visible){outline:3px solid #0b57d0;outline-offset:3px}
+#give p{font-size:16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+#status:empty{margin-top:-12px}
+#status.bad{color:#a30d25;font-weight:600}
+
+#columns{padding-top:32px}
+#fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 12px;margin-top:12px}
+#fields label{display:grid;gap:4px;font-size:16px;font-weight:600}
+#fields select{font-weight:400;width:100%}
+#fields .tick{display:flex;align-items:center;font-weight:400;gap:10px}
+.tick input{width:22px;height:22px}
+
+#choice{padding-top:32px;display:grid;gap:14px}
+#controls{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end}
+#directions{display:flex;border:2px solid var(--ink);border-radius:4px;overflow:hidden}
+#directions button{border:0;background:transparent;padding:9px 18px;min-height:46px}
+#directions [aria-pressed=true]{background:var(--ink);color:var(--shelf)}
+#directions button:focus-visible{outline-offset:-5px;outline-color:var(--poor)}
+#controls label{display:grid;font-size:16px;gap:2px}
+#nothing{padding:28px 0 8px;font-size:20px}
+
+#answer{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:36px 56px;padding-top:28px;align-items:start}
+#receipt{--cut:9px;background:var(--paper);color:#111;padding:34px 28px 38px;
+mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) 50% 0/calc(2*var(--cut)) 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/calc(2*var(--cut)) 51% repeat-x}
+#receipt small,#receipt .soft{color:#4b4b46}
+#verdict{font-size:clamp(40px,5.6vw,64px);line-height:1.08;margin-bottom:12px}
+[data-verdict=up] #verdict{color:#0b7a3e}[data-verdict=down] #verdict{color:#c4122f}
+#receipt table{width:100%;border-collapse:separate;border-spacing:0;margin:22px 0 18px;border-block:2px dashed #8b8b83}
+#receipt th,#receipt td{text-align:right;padding:9px 0 9px 12px;vertical-align:top}
+#receipt th:first-child{text-align:left;padding-left:0}
+#receipt thead th{font-weight:400;font-size:16px;color:#4b4b46;line-height:1.25}
+#receipt tbody :is(th,td){border-top:1px solid #d8d7ce}
+#receipt td strong{display:block;font-size:20px}
+#receipt td small{display:block;line-height:1.3;font-size:15px}
+#dotsBox{padding-top:18px;display:grid;gap:12px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-size:16px;fill:var(--soft)}
+.good{fill:var(--good)}.poor{fill:none;stroke:var(--poor);stroke-width:2.5}
+.axis{stroke:var(--ink);stroke-width:2}.zero{stroke:var(--ink);stroke-width:2;stroke-dasharray:3 4}.grid{stroke:var(--line);stroke-width:1}
+
+#each{padding-top:52px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#rail{display:flex;gap:10px;overflow-x:auto;background:var(--rail);padding:14px;border-radius:4px;scroll-snap-type:x proximity;scroll-padding:14px}
+.ticket{flex:0 0 150px;background:var(--label);color:#000;border:0;border-radius:2px;padding:9px 11px 8px;text-align:left;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:end;scroll-snap-align:start}
+.ticket span{grid-column:1/-1;font-size:15px;line-height:1.2;font-weight:600;min-height:2.4em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ticket s{font-size:16px;padding-bottom:4px}
+.ticket b{font-size:34px;line-height:1.15;text-align:right}
+.ticket small{grid-column:1/-1;color:#000;font-size:15px}
+.ticket[aria-current]{box-shadow:0 0 0 3px var(--rail),0 0 0 6px #fff}
+.ticket:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#chartBox{background:var(--box);border-radius:4px;padding:20px 22px}
+#chartBox h3{font-size:19px;margin-bottom:12px}
+.week{fill:var(--ink)}.week.out{fill:var(--box);stroke:var(--ink);stroke-width:1.5}
+.level{stroke:var(--ink);stroke-width:3}.expected{stroke:var(--poor);stroke-width:3;stroke-dasharray:9 6}.maybe{fill:var(--poor);opacity:.13}
+#key{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:16px;color:var(--soft);margin-top:10px}
+#key svg{width:30px;height:12px;display:inline-block;vertical-align:middle;margin-right:7px}
+#more:empty{display:none}
+#each .plain{justify-self:start}
+
+#rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px 56px;padding-block:52px}
+#rest section{display:grid;gap:10px;align-content:start}
+#rest p:empty{display:none}
+footer{border-top:1px solid var(--line);padding-block:20px 36px}
+footer a{display:inline-block;padding:6px 0}
+@media (max-width:860px){
+#ask,#answer{grid-template-columns:minmax(0,1fr)}
+header nav{margin-bottom:24px}
+#receipt{padding-inline:18px}
+}
+@media (max-width:480px){
+.wide{width:calc(100% - 28px)}
+#receipt thead th:nth-child(3),#receipt td:nth-child(3){display:none}
+}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media print{*{print-color-adjust:exact}#rail{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wide">
+    <nav><span>did-the-price-work</span><select id="language"></select></nav>
+    <div id="ask">
+      <div><h1 data-t="title"></h1><p data-t="lead"></p></div>
+      <div id="give">
+        <label><span data-t="choose"></span><input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx"></label>
+        <p class="soft" data-t="paste"></p>
+        <div role="status"><p id="status"></p><p id="loaded" hidden><span></span> <button type="button" class="plain" data-t="remove"></button></p></div>
+        <p data-t="private"></p>
+        <details><summary data-t="needs"></summary><p data-t="needsText"></p></details>
+      </div>
+    </div>
+  </div>
+</header>
+<main>
+<section id="columns" class="wide" hidden><h2 data-t="columns"></h2><div id="fields"></div></section>
+<section id="choice" class="wide">
+  <p id="sample" class="soft" data-t="sample"></p>
+  <div id="controls">
+    <div id="directions" role="group"></div>
+    <label><span data-t="when"></span><select id="month"></select></label>
+    <label id="costs" hidden><span data-t="costShare"></span><input type="number" id="share" min="0" max="100" step="1" inputmode="decimal"></label>
+  </div>
+</section>
+<div id="result" class="wide">
+  <p id="nothing" role="status" hidden></p>
+  <div id="answer">
+    <section id="receipt" aria-labelledby="verdict">
+      <h2 id="verdict"></h2>
+      <p id="basis" class="soft"></p>
+      <table>
+        <thead><tr><th scope="col" data-t="perWeek"></th><th scope="col" data-t="now"></th><th scope="col" data-t="old"></th><th scope="col" data-t="difference"></th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table>
+      <p id="even"></p>
+    </section>
+    <section id="dotsBox"><h2 data-t="dots"></h2><div id="dots"></div><p id="dotsText" class="soft"></p></section>
+  </div>
+</div>
+<section id="each" class="wide">
+  <h2 data-t="each"></h2><p class="soft" data-t="eachText"></p>
+  <div id="rail"></div>
+  <p id="more" class="soft"></p>
+  <figure id="chartBox"><h3 id="chartTitle"></h3><div id="chart"></div>
+    <figcaption id="key"><span><svg viewBox="0 0 30 12" aria-hidden="true"><line x1="0" x2="30" y1="6" y2="6" class="level"/></svg><span data-t="before"></span> / <span data-t="after"></span></span><span><svg viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" class="maybe"/><line x1="0" x2="30" y1="6" y2="6" class="expected"/></svg><span data-t="expected"></span></span><span data-t="offers"></span></figcaption></figure>
+  <button type="button" id="save" class="plain" data-t="save"></button>
+</section>
+<div id="rest" class="wide">
+  <section id="left"><h2 data-t="left"></h2><p id="odd"></p><p id="few"></p></section>
+  <section><h2 data-t="limits"></h2><p data-t="limitsText"></p></section>
+</div>
+</main>
+<footer><div class="wide"><a href="https://github.com/tarisoy/did-the-price-work" data-t="source"></a></div></footer>
+<script>
+SCRIPT
+</script>
+</body>
+</html>
