@@ -229,7 +229,7 @@ function save() {
 }
 
 // ---- controls ----
-$("language").append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code, false, code === language)));
+$("language").replaceChildren(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code, false, code === language)));
 $("language").onchange = (e) => {
   language = e.target.value;
   t = WORDS[language];
@@ -252,4 +252,4 @@ addEventListener("paste", (e) => {
   if (!e.target.closest?.("input") && text.includes("\n")) open(new File([text], t.clipboard));
 });
 update();
-$("old").remove();
+$("old")?.remove(); // a page that was saved in the browser has none

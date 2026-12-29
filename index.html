@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X19qUSgFLQr8udmkrUY//n+Ozqx/9yIlPBsgYG9OsMs='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gT3ymfwHG8d25b+hv0DlvIK1QoHitFf7BlK5tC2kbR0='; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Did your price increase work? Compare weekly sales from a .csv or .xlsx with products whose price stayed the same: units, profit, and how much is luck.">
 <title>Did your price increase work? | did-the-price-work</title>
 <meta property="og:title" content="Did the price change work?">
@@ -1007,7 +1007,7 @@ function save() {
 }
 
 // ---- controls ----
-$("language").append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code, false, code === language)));
+$("language").replaceChildren(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code, false, code === language)));
 $("language").onchange = (e) => {
   language = e.target.value;
   t = WORDS[language];
@@ -1030,7 +1030,7 @@ addEventListener("paste", (e) => {
   if (!e.target.closest?.("input") && text.includes("\n")) open(new File([text], t.clipboard));
 });
 update();
-$("old").remove();
+$("old")?.remove(); // a page that was saved in the browser has none
 return {};
 })();
 </script>
