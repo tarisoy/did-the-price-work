@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
 <meta name="description" content="Did a price change work? Reads your weekly sales in your browser, compares them with products whose price stayed the same, and says when the answer is only luck.">
-<title>did-the-price-work</title>
+<title>did-the-price-work: did a price change pay?</title>
+<meta property="og:title" content="Did the price change work?">
+<meta property="og:description" content="Drop your weekly sales and see whether a price change paid, or whether the answer is only luck. Runs in your browser, uploads nothing.">
+<meta property="og:image" content="https://tarisoy.github.io/did-the-price-work/docs/page.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 @font-face{font-family:Anton;src:url(FONT:Anton) format("woff")}
 @font-face{font-family:ShelfText;src:url(FONT:ShelfText) format("woff");font-weight:400 700}
-:root{color-scheme:light dark;--shelf:light-dark(#dfe3e6,#1d2124);--ink:light-dark(#101214,#f1f3f4);--soft:light-dark(#4a5258,#b4bcc2);--line:light-dark(#aab2b8,#4d565c);--box:light-dark(#fff,#2a2f33);
---label:#ffdd00;--paper:light-dark(#fff,#f6f5ef);--good:light-dark(#0b7a3e,#5fd08f);--poor:light-dark(#c4122f,#ff8a94);--rail:#2b3136}
+:root{color-scheme:light dark;--shelf:#dfe3e6;--ink:#101214;--soft:#4a5258;--line:#aab2b8;--box:#fff;
+--label:#ffdd00;--paper:#fff;--good:#0b7a3e;--poor:#c4122f;--rail:#2b3136;--focus:#0b57d0}
+@media (prefers-color-scheme:dark){:root{--shelf:#1d2124;--ink:#f1f3f4;--soft:#b4bcc2;--line:#4d565c;--box:#2a2f33;--paper:#f6f5ef;--good:#5fd08f;--poor:#ff8a94;--focus:#8ab4ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--shelf);color:var(--ink);font:18px/1.5 ShelfText,"Segoe UI",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
@@ -20,7 +25,7 @@ h2{font-size:26px;line-height:1.2;text-wrap:balance}
 p{max-width:68ch;text-wrap:pretty}
 button,select,input{font:inherit;color:inherit}
 a{color:inherit}
-:focus-visible{outline:3px solid light-dark(#0b57d0,#8ab4ff);outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .wide{width:min(1180px,100% - 40px);margin-inline:auto}
 .soft,small{color:var(--soft);font-size:16px}
 select,input[type=number]{background:var(--box);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:44px;max-width:100%}
@@ -115,9 +120,11 @@ header nav{margin-bottom:24px}
 }
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media print{*{print-color-adjust:exact}#rail{flex-wrap:wrap}}
+#old{position:fixed;top:0;left:0;right:0;z-index:1;max-width:none;padding:12px 16px;background:#fff;color:#a01208;font-weight:700;animation:old 3s steps(1)}@keyframes old{from{visibility:hidden}}
 </style>
 </head>
 <body>
+<p id="old">This page needs JavaScript and a newer browser. <span lang="tr">Bu sayfa için JavaScript ve daha yeni bir tarayıcı gerekiyor.</span></p>
 <header>
   <div class="wide">
     <nav><span>did-the-price-work</span><select id="language"></select></nav>

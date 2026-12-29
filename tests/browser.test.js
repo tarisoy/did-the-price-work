@@ -68,7 +68,7 @@ async function use() {
 
 test("the page in a browser", { skip: chrome ? false : "no Chrome" }, () => {
   const folder = mkdtempSync(join(tmpdir(), "did-the-price-work-")), file = join(folder, "page.html");
-  writeFileSync(file, readFileSync(new URL("../index.html", import.meta.url), "utf8").replace("</body>", () => `<script>(${use})().catch((e) => { document.body.textContent = "RESULT" + JSON.stringify({ error: String(e.stack) }) + "END"; });</script></body>`));
+  writeFileSync(file, readFileSync(new URL("../index.html", import.meta.url), "utf8").replace(/'sha256-[^']+'/, "'unsafe-inline'").replace("</body>", () => `<script>(${use})().catch((e) => { document.body.textContent = "RESULT" + JSON.stringify({ error: String(e.stack) }) + "END"; });</script></body>`));
   const dom = execFileSync(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--disable-component-update", "--lang=en-US", `--user-data-dir=${folder}`, "--virtual-time-budget=2000000", "--dump-dom", `file://${file}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1e8 });
   const seen = JSON.parse(dom.match(/RESULT(\{.*\})END/s)[1].replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"));
   assert.deepEqual(seen, {

@@ -20,6 +20,6 @@ test("the page uses only texts that exist and loads nothing", () => {
   const page = readFileSync(new URL("../src/page.html", import.meta.url), "utf8"), app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
   for (const [, key] of [...page.matchAll(/data-t="(\w+)"/g), ...app.matchAll(/\bt\.(\w+)/g)]) assert.ok(key in WORDS.en, key);
   assert.doesNotMatch(page, /(?:src|href)="(?!https:\/\/github\.com)/);
-  assert.ok(page.includes("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'\""));
+  assert.ok(page.includes("default-src 'none'; script-src 'sha256-HASH'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'\""));
   assert.doesNotMatch(app, /fetch\(|XMLHttpRequest|innerHTML/);
 });

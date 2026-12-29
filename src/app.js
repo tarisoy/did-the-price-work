@@ -230,3 +230,4 @@ addEventListener("paste", (e) => {
   if (!e.target.closest?.("input") && text.includes("\n")) open(new File([text], t.clipboard));
 });
 update();
+$("old").remove();

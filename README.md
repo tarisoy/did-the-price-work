@@ -18,7 +18,7 @@ You changed prices, and sales moved. How much of that was the price? Drop your w
 
 It finds the price changes by itself. A table with days is added up to weeks. It needs at least 9 weeks, and at the time of each change at least 8 products whose price stayed the same.
 
-Your table never leaves the browser. There is no server and no account, and the page forbids itself every request (see its `Content-Security-Policy`).
+Your table never leaves the browser. There is no server and no account, and nothing in the code of the page sends it. Its `Content-Security-Policy` runs no script but the page's own and blocks requests, forms, images and frames that would go to another server. The browser keeps only the language, if you choose one.
 
 ## What it does
 

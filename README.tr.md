@@ -18,7 +18,7 @@ Fiyatları değiştirdin, satışlar oynadı. Ne kadarı fiyattan? Haftalık sat
 
 Fiyat değişikliklerini kendisi bulur. Günlük tabloyu haftalara toplar. En az 9 hafta, her değişikliğin olduğu sırada da fiyatı aynı kalan en az 8 ürün gerekir.
 
-Tablon tarayıcıdan hiç çıkmaz. Sunucu ve hesap yoktur; sayfa kendine her türlü isteği yasaklar (`Content-Security-Policy` satırına bak).
+Tablon tarayıcıdan hiç çıkmaz. Sunucu ve hesap yoktur; sayfanın kodunda onu gönderen hiçbir şey de yoktur. `Content-Security-Policy` satırı, sayfanın kendi betiği dışında betik çalıştırmaz; başka bir sunucuya gidecek istekleri, formları, resimleri ve çerçeveleri engeller. Tarayıcı yalnızca dili saklar, o da sen seçersen.
 
 ## Ne yapar?
 
