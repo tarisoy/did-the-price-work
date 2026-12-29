@@ -21,9 +21,9 @@ async function use() {
   };
   const set = (node, value, event = "change") => { node.value = value; node.dispatchEvent(new Event(event)); };
   /** 30 products over 40 weeks; the first 12 cost 10% more from week 20 on and sell as much as before. */
-  const table = (weeks = 40, step = 7) => ["week,product,units,price", ...Array.from({ length: 30 * weeks }, (_, i) => {
-    const t = i % weeks, p = Math.floor(i / weeks), name = p ? `p${p}` : "<img src=x onerror=document.title='bad'>";
-    return `${new Date(Date.UTC(2026, 0, 5) + t * step * 864e5).toISOString().slice(0, 10)},${name},${Math.round((50 + 7 * p) * (1 + 0.1 * Math.sin(t * p)) * (t >= 20 ? 1 + 0.01 * (p % 9) : 1))},${p < 12 && t >= 20 ? 2.2 : 2}`;
+  const table = (weeks = 40, step = 7, after = 1, first = "<img src=x onerror=document.title='bad'>") => ["week,product,units,price", ...Array.from({ length: 30 * weeks }, (_, i) => {
+    const t = i % weeks, p = Math.floor(i / weeks), name = p ? `p${p}` : first;
+    return `${new Date(Date.UTC(2026, 0, 5) + t * step * 864e5).toISOString().slice(0, 10)},${name},${Math.round((50 + 7 * p) * (1 + 0.1 * Math.sin(t * p)) * (t >= 20 ? (p < 12 ? after : 1) * (1 + 0.01 * (p % 9)) : 1))},${p < 12 && t >= 20 ? 2.2 : 2}`;
   })].join("\n");
 
   seen.example = [read("verdict"), $("directions").textContent, $("sample").hidden, $("dots").querySelectorAll("circle").length];
@@ -37,7 +37,11 @@ async function use() {
   await until(() => !$("loaded").hidden);
   seen.revenue = [read("loaded"), read("verdict"), $("lines").children.length, $("costs").hidden];
   set($("share"), "70", "input");
+  await until(() => $("lines").children.length === 3);
   seen.profit = [read("verdict"), $("lines").children.length, read("even")];
+  drop("sales.csv", `Sales of the year\n\n${table()}`); // the same with a title
+  await until(() => read("verdict") === "Revenue went up");
+  seen.again = $("share").value;
   seen.markup = [document.querySelectorAll("#rail img, #chartBox img").length, document.title];
   $("rail").children[3].click();
   seen.ticket = [$("rail").querySelectorAll("[aria-current]").length, $("chart").querySelectorAll("circle").length, read("chartTitle").endsWith("2.00 → 2.20, May 25, 2026")];
@@ -63,6 +67,23 @@ async function use() {
   dispatchEvent(new ClipboardEvent("paste", { clipboardData }));
   await until(() => !$("loaded").hidden);
   seen.pasted = read("loaded").startsWith("Pasted cells: 1,200 rows");
+  /** Profit at a cost of 70% of the old price, if the raised products sell `after` times as much. */
+  const verdict = async (after) => {
+    $("loaded").lastChild.onclick();
+    drop("sales.csv", table(40, 7, after, "=1+1"));
+    await until(() => !$("loaded").hidden);
+    set($("share"), "70", "input");
+    await until(() => $("lines").children.length === 3);
+    return [read("verdict"), $("answer").dataset.verdict];
+  };
+  seen.down = await verdict(0.5);
+  seen.unclear = await verdict(0.76);
+  $("save").click();
+  seen.formula = (await saved.text()).includes(`"'=1+1"`);
+  set($("language"), "tr");
+  seen.kept = localStorage.getItem("did-the-price-work language");
+  dispatchEvent(new Event("error"));
+  seen.broken = [$("loaded").hidden, $("result").hidden, $("status").className];
   document.body.replaceChildren(Object.assign(document.createElement("pre"), { textContent: `RESULT${JSON.stringify(seen)}END` }));
 }
 
@@ -76,14 +97,20 @@ test("the page in a browser", { skip: chrome ? false : "no Chrome" }, () => {
     turkish: ["tr", "Kâr arttı"],
     cuts: ["true", 4],
     revenue: ["sales.csv: 1,200 rows, 30 products, 40 weeks Remove", "Revenue went up", 2, false],
-    profit: ["Profit went up", 3, "Profit falls only if units drop by more than 25%."],
-    markup: [0, "did-the-price-work: Did the price work?"],
+    profit: ["Profit went up", 3, "Profit falls only if units drop by more than about 25%."],
+    markup: [0, "Did your price increase work? | did-the-price-work"],
     ticket: [1, 26, true],
     month: [2, 12],
     saved: 14,
-    columns: ["Choose the columns for the week, the product, the units, and the price or the revenue.", true],
+    columns: ["Choose the columns for the week, the product, the units, and the price or the revenue. The table needs one row for each product and week, not one column for each week.", true],
     bad: "bad",
     removed: [false, true, ""],
+    again: "",
     pasted: true,
+    down: ["Profit went down", "down"],
+    unclear: ["Cannot tell yet", "unclear"],
+    formula: true,
+    kept: "tr",
+    broken: [true, true, "bad"],
   });
 });

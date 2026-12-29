@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; style-src 'unsafe-inline'; font-src data:; form-action 'none'; base-uri 'none'">
-<meta name="description" content="Did a price change work? Reads your weekly sales in your browser, compares them with products whose price stayed the same, and says when the answer is only luck.">
-<title>did-the-price-work: did a price change pay?</title>
+<meta name="description" content="Did your price increase work? Compare weekly sales from a .csv or .xlsx with products whose price stayed the same: units, profit, and how much is luck.">
+<title>Did your price increase work? | did-the-price-work</title>
 <meta property="og:title" content="Did the price change work?">
 <meta property="og:description" content="Drop your weekly sales and see whether a price change paid, or whether the answer is only luck. Runs in your browser, uploads nothing.">
 <meta property="og:image" content="https://tarisoy.github.io/did-the-price-work/docs/page.png">
@@ -15,7 +15,7 @@
 @font-face{font-family:ShelfText;src:url(FONT:ShelfText) format("woff");font-weight:400 700}
 :root{color-scheme:light dark;--shelf:#dfe3e6;--ink:#101214;--soft:#4a5258;--line:#aab2b8;--box:#fff;
 --label:#ffdd00;--paper:#fff;--good:#0b7a3e;--poor:#c4122f;--rail:#2b3136;--focus:#0b57d0}
-@media (prefers-color-scheme:dark){:root{--shelf:#1d2124;--ink:#f1f3f4;--soft:#b4bcc2;--line:#4d565c;--box:#2a2f33;--paper:#f6f5ef;--good:#5fd08f;--poor:#ff8a94;--focus:#8ab4ff}}
+@media screen and (prefers-color-scheme:dark){:root{--shelf:#1d2124;--ink:#f1f3f4;--soft:#b4bcc2;--line:#4d565c;--box:#2a2f33;--paper:#f6f5ef;--good:#5fd08f;--poor:#ff8a94;--focus:#8ab4ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--shelf);color:var(--ink);font:18px/1.5 ShelfText,"Segoe UI",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
@@ -78,6 +78,10 @@ mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) 50% 0/
 #receipt th:first-child{text-align:left;padding-left:0}
 #receipt thead th{font-weight:400;font-size:16px;color:#4b4b46;line-height:1.25}
 #receipt tbody :is(th,td){border-top:1px solid #d8d7ce}
+#receipt tbody th{white-space:nowrap}#receipt thead th:nth-child(3){width:6em}
+#advice:empty{display:none}
+#advice{margin-bottom:12px}
+#receipt>.soft[data-t]{margin-top:12px}
 #receipt td strong{display:block;font-size:20px}
 #receipt td small{display:block;line-height:1.3;font-size:15px}
 #dotsBox{padding-top:18px;display:grid;gap:12px}
@@ -116,10 +120,16 @@ header nav{margin-bottom:24px}
 }
 @media (max-width:480px){
 .wide{width:calc(100% - 28px)}
-#receipt thead th:nth-child(3),#receipt td:nth-child(3){display:none}
+#receipt{font-size:16px;padding-inline:12px}
+#receipt th,#receipt td{padding-left:7px}
+#receipt td strong{font-size:18px}
+#receipt td small{font-size:13px}
 }
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-@media print{*{print-color-adjust:exact}#rail{flex-wrap:wrap}}
+@media print{*{print-color-adjust:exact}#rail{flex-wrap:wrap}
+header{padding:12px 0}header nav,#ask>div:first-child p,#give>:not([role=status]),#loaded button,#columns,#directions button[aria-pressed=false],#save,footer{display:none}
+#ask{display:block}h1{font-size:34px}#give{box-shadow:none;padding:6px 10px;margin-top:8px}
+#receipt,#dotsBox,#chartBox,.ticket{break-inside:avoid}}
 #old{position:fixed;top:0;left:0;right:0;z-index:1;max-width:none;padding:12px 16px;background:#fff;color:#a01208;font-weight:700;animation:old 3s steps(1)}@keyframes old{from{visibility:hidden}}
 </style>
 </head>
@@ -133,7 +143,7 @@ header nav{margin-bottom:24px}
       <div id="give">
         <label><span data-t="choose"></span><input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx"></label>
         <p class="soft" data-t="paste"></p>
-        <div role="status"><p id="status"></p><p id="loaded" hidden><span></span> <button type="button" class="plain" data-t="remove"></button></p></div>
+        <div role="status"><p id="status"></p><p id="loaded" hidden><span translate="no"></span> <button type="button" class="plain" data-t="remove"></button></p></div>
         <p data-t="private"></p>
         <details><summary data-t="needs"></summary><p data-t="needsText"></p></details>
       </div>
@@ -154,13 +164,15 @@ header nav{margin-bottom:24px}
   <p id="nothing" role="status" hidden></p>
   <div id="answer">
     <section id="receipt" aria-labelledby="verdict">
-      <h2 id="verdict"></h2>
+      <h2 id="verdict" aria-live="polite"></h2>
+      <p id="advice"></p>
       <p id="basis" class="soft"></p>
       <table>
         <thead><tr><th scope="col" data-t="perWeek"></th><th scope="col" data-t="now"></th><th scope="col" data-t="old"></th><th scope="col" data-t="difference"></th></tr></thead>
         <tbody id="lines"></tbody>
       </table>
       <p id="even"></p>
+      <p class="soft" data-t="diffText"></p>
     </section>
     <section id="dotsBox"><h2 data-t="dots"></h2><div id="dots"></div><p id="dotsText" class="soft"></p></section>
   </div>
@@ -169,7 +181,7 @@ header nav{margin-bottom:24px}
   <h2 data-t="each"></h2><p class="soft" data-t="eachText"></p>
   <div id="rail"></div>
   <p id="more" class="soft"></p>
-  <figure id="chartBox"><h3 id="chartTitle"></h3><div id="chart"></div>
+  <figure id="chartBox"><h3 id="chartTitle" translate="no"></h3><div id="chart" translate="no"></div>
     <figcaption id="key"><span><svg viewBox="0 0 30 12" aria-hidden="true"><line x1="0" x2="30" y1="6" y2="6" class="level"/></svg><span data-t="before"></span> / <span data-t="after"></span></span><span><svg viewBox="0 0 30 12" aria-hidden="true"><rect width="30" height="12" class="maybe"/><line x1="0" x2="30" y1="6" y2="6" class="expected"/></svg><span data-t="expected"></span></span><span data-t="offers"></span></figcaption></figure>
   <button type="button" id="save" class="plain" data-t="save"></button>
 </section>

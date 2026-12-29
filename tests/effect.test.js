@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changes, judge, markEmpty, range } from "../src/effect.js";
+import { changes, judge, markEmpty, range, shares } from "../src/effect.js";
 import { example, TRUTH } from "../src/example.js";
 
 function dice(seed) { return () => ((seed = (seed * 48271) % 2147483647) / 2147483647); }
@@ -27,6 +27,9 @@ test("a lasting change is found, an offer is not", () => {
   assert.deepEqual(changes({ price: Array(40).fill(2).map((p, t) => (t >= 38 ? 3 : p)) }), []); // too new
   assert.deepEqual(changes({ price: Array(40).fill(NaN) }), []);
   assert.deepEqual(changes({ price: Array(40).fill(2).map((p, t) => (t >= 30 ? 3 : t >= 20 ? 2.5 : p)) }).map((c) => [c.at, c.from, c.to]), [[20, 7, 30], [30, 20, 40]]); // each until the next
+  assert.deepEqual(changes({ price: Array(40).fill(2).map((p, t) => (t >= 28 ? 3 : t >= 20 ? 2.5 : p)) }).map((c) => [c.at, c.from, c.to]), [[20, 7, 28], [28, 20, 40]]); // eight weeks between two steps are enough
+  const coupons = Array.from({ length: 40 }, (_, t) => (t >= 20 ? 2.2 : 2) * (1 - 0.03 * ((t * 7) % 10) / 10)); // revenue divided by units
+  assert.deepEqual([changes({ price: coupons }).length, changes({ price: coupons, computed: true }).map((c) => c.at)], [0, [20]]);
   assert.deepEqual(changes({ price: Array(40).fill(2).map((p, t) => (t >= 26 ? 3 : t >= 20 ? 2.5 : p)) }), []); // two steps at once: which one did it?
 });
 
@@ -61,6 +64,16 @@ test("where nothing happened, the answer is rarely sure; where it did, it is not
   assert.equal(wrong, 0);
 });
 
+test("the range in percent holds the truth when sales go up, too", () => {
+  let inside = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const [from, to] = shares(whole(shop({ price: 1.6, units: 2, noise: 0.6, seed })).units);
+    inside += from < 1 && to > 1;
+  }
+  assert.ok(inside >= 88, `${inside} inside`);
+  assert.equal(shares({ with: 5, times: Array.from({ length: 1000 }, (_, i) => i / 500 - 1) }), null); // no share of a loss
+});
+
 test("launches, ends and empty shelves are left out", () => {
   const series = shop({ noise: 0 });
   for (let t = 20; t < 40; t++) series[0].units[t] = 0; // given up
@@ -74,6 +87,17 @@ test("launches, ends and empty shelves are left out", () => {
   const small = { units: [2, 0, 3, 1, 0, 2, 0, 1] };
   markEmpty(small);
   assert.ok(small.empty.every((x) => !x)); // for something that sells 2 a week, 0 is a normal week
+});
+
+test("large products get the luck of large ones", () => {
+  // the small ones jump up or down by half, the large ones by 2%; nothing happened to the ten large ones with a new price
+  const series = Array.from({ length: 50 }, (_, i) => {
+    const large = i < 30, jump = large ? 1 + 0.02 * (-1) ** i : i % 2 ? 1.5 : 0.7;
+    return { product: `p${i}`, store: "", price: Array.from({ length: 40 }, (_, t) => (i < 10 && t >= 20 ? 2.2 : 2)), units: Array.from({ length: 40 }, (_, t) => (large ? 1000 : 20) * (t >= 20 ? jump : 1)), cost: () => 1.2 };
+  });
+  series.forEach(markEmpty);
+  const [low, high] = shares(whole(series).units);
+  assert.ok(low > -0.05 && low < 0 && high > 0 && high < 0.05, `${low} ${high}`);
 });
 
 test("a large cut may triple the sales", () => {
@@ -107,4 +131,33 @@ test("a large table takes no time", () => {
   const series = shop({ n: 3000, changed: 1000 }), start = performance.now();
   whole(series);
   assert.ok(performance.now() - start < 5000);
+});
+
+test("600 products whose prices change in different weeks: the page must not stand still", () => {
+  const roll = dice(3), series = Array.from({ length: 600 }, (_, i) => ({ product: `p${i}`, store: "", units: Array.from({ length: 150 }, () => 50 + Math.floor(20 * roll())), price: Array.from({ length: 150 }, (_, t) => (i % 2 && t >= 14 + (i % 120) ? 2.2 : 2)) }));
+  series.forEach(markEmpty);
+  const chosen = series.flatMap(changes), start = performance.now();
+  assert.equal(judge(chosen, series).used.length, 300);
+  assert.ok(performance.now() - start < 3000, `${performance.now() - start} ms`);
+});
+
+test("an offer week does not make a usual price", () => {
+  const price = Array(40).fill(2).map((p, t) => (t >= 20 ? 2.2 : t >= 13 ? p : NaN)); // 7 of the 13 weeks before have a price
+  assert.deepEqual(changes({ price }), []);
+});
+
+test("who is compared with, and with which cost", () => {
+  const series = shop({ noise: 0, changed: 10 });
+  for (let t = 20; t < 40; t++) series[29].units[t] *= 10; // something else happened to it
+  series[28].price = series[28].price.map((p, t) => (t >= 20 ? 3 : p)).map((p, t) => (t % 2 && t >= 20 ? 2 : p)); // no usual price later
+  series[0].cost = (from) => (from >= 20 ? 1.2 : 0.1);
+  const { used, profit, units } = whole(series);
+  assert.equal(used[0].peers.products.length, 18);
+  assert.ok(Math.abs(profit.with / units.with - 1) < 1e-9); // the cost after the change: 2.2 - 1.2
+  series[0].cost = () => NaN;
+  assert.equal(whole(series).profit, null); // one missing cost: no profit
+});
+
+test("the range, to the digit: a change of the method must be meant", () => {
+  assert.deepEqual(range(whole(shop()).units).map(Math.round), [-614, 450]);
 });
